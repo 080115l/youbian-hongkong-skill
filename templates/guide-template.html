@@ -1,0 +1,754 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{{TITLE}} · 游遍中国·香港篇</title>
+<!--
+  youbian-hongkong 攻略页模板（可离线打开）
+  - 数据源：本文件底部 script#guide-data（application/json）中的 JSON（替换为实际攻略数据即可）
+  - 地图链接：优先使用 ../scripts/map-links.js；若缺失则降级为三平台关键词搜索链接
+  - 三平台顺序：高德（默认）→ 百度 → 腾讯；新窗口链接均带 rel="noopener noreferrer"
+  - 香港坐标范围（GCJ-02）：东经 113.80–114.50、北纬 22.13–22.58（含大屿山、长洲、南丫岛、东平洲）
+  - 新窗口不得缺 href、不得出现 0,0 或缺省坐标（模板会过滤无效点位）
+  - 坐标口径：仅 attractions / stops / links 带 lon、lat；foods / shopping / photospots 无坐标字段，卡片按钮一律走「名称＋香港」关键词搜索（kwBtns），不读取 lon/lat
+  - 数据转义：guide-data 内 JSON 字符串不得含未转义的脚本闭合标签，写入前须把 "</" 转义为 "<\/"（JSON 合法转义）；读取端 try/catch 兜底，解析失败显示提示
+-->
+<style>
+:root{--ink:#2b2118;--muted:#7a6a58;--line:#e8ddcd;--bg:#faf6ee;--card:#fffdf8;--red:#b3402e;--gold:#b98a2f;--blue:#2f5d8a;--green:#3f7a4f;--radius:12px}
+*{box-sizing:border-box}
+html{scroll-behavior:smooth}
+body{margin:0;background:var(--bg);color:var(--ink);font-family:"PingFang SC","Microsoft YaHei","Noto Sans SC","Segoe UI",system-ui,sans-serif;line-height:1.65;font-size:15px}
+a{color:var(--blue)}
+.wrap{max-width:1080px;margin:0 auto;padding:0 16px 48px}
+header.hero{background:linear-gradient(135deg,#8c2f22,#b3402e 55%,#c9782e);color:#fff;padding:28px 0 22px}
+header.hero .wrap{padding-bottom:0}
+header.hero h1{margin:0 0 6px;font-size:26px;letter-spacing:.5px}
+header.hero .sub{opacity:.92;font-size:13.5px;line-height:1.7}
+header.hero .badges{margin-top:10px;display:flex;flex-wrap:wrap;gap:6px}
+.badge{background:rgba(255,255,255,.16);border:1px solid rgba(255,255,255,.35);border-radius:999px;padding:2px 10px;font-size:12px}
+.langbar{display:flex;gap:6px;margin-top:12px;flex-wrap:wrap}
+.langbar button{background:rgba(255,255,255,.14);color:#fff;border:1px solid rgba(255,255,255,.4);border-radius:999px;padding:3px 12px;font-size:12px;cursor:pointer}
+.langbar button.on{background:#fff;color:#8c2f22;font-weight:700}
+nav.toc{background:var(--card);border:1px solid var(--line);border-radius:var(--radius);margin:16px 0 0;padding:10px 14px;display:flex;flex-wrap:wrap;gap:6px 14px;font-size:13px}
+nav.toc a{color:var(--ink);text-decoration:none}
+nav.toc a:hover{color:var(--red)}
+section{margin-top:26px}
+h2{font-size:19px;margin:0 0 10px;padding-left:10px;border-left:4px solid var(--red);display:flex;align-items:baseline;gap:8px;flex-wrap:wrap}
+h2 small{font-weight:400;color:var(--muted);font-size:12px}
+h3{font-size:15.5px;margin:0 0 6px}
+.note{font-size:12.5px;color:var(--muted);line-height:1.7}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(320px,1fr));gap:14px}
+article.card{background:var(--card);border:1px solid var(--line);border-radius:var(--radius);overflow:hidden;display:flex;flex-direction:column}
+article.card .ph{width:100%;aspect-ratio:16/10;object-fit:cover;background:#efe7d8;display:block}
+article.card .ph.placeholder{display:flex;align-items:center;justify-content:center;font-size:12px;color:var(--muted);padding:8px;text-align:center}
+article.card .body{padding:10px 12px 12px}
+article.card .nm{font-size:16px;font-weight:700;margin:0}
+article.card .nm2{display:block;font-weight:400;font-size:11.5px;color:var(--muted);margin-top:2px}
+.tags{display:flex;flex-wrap:wrap;gap:4px;margin:6px 0 4px}
+.tag{font-size:11px;background:#f1e8d8;border-radius:4px;padding:1px 6px;color:#6b5436}
+.tag.hot{background:#fbe6df;color:var(--red)}
+dl.fields{margin:6px 0 0;display:grid;grid-template-columns:88px 1fr;gap:4px 8px;font-size:12.5px;line-height:1.6}
+dl.fields dt{color:var(--muted);font-weight:600}
+dl.fields dd{margin:0;word-break:break-word}
+dl.fields dd .price{color:var(--red);font-weight:700}
+.btnrow{display:flex;flex-wrap:wrap;gap:6px;margin-top:9px;align-items:center}
+.btnrow .lbl{font-size:11.5px;color:var(--muted);margin-right:2px}
+a.btn{display:inline-block;text-decoration:none;font-size:12px;padding:3px 10px;border-radius:999px;border:1px solid #c9b998;background:#fff;color:var(--ink)}
+a.btn.amap{border-color:#f0b49a;background:#fff4ee;color:#a33318;font-weight:700}
+a.btn:hover{filter:brightness(.97)}
+.fresh{font-size:11px;color:#9a8770;margin-top:6px;line-height:1.55}
+.scroll{overflow-x:auto}
+table.tb{width:100%;border-collapse:collapse;font-size:12.5px;background:var(--card);border:1px solid var(--line);border-radius:10px;overflow:hidden}
+table.tb th,table.tb td{padding:6px 8px;border-bottom:1px solid #efe6d6;text-align:left;vertical-align:top}
+table.tb th{background:#f5ecdc;font-weight:700;white-space:nowrap}
+.panel{background:var(--card);border:1px solid var(--line);border-radius:var(--radius);padding:12px 14px}
+.mapbox{background:var(--card);border:1px solid var(--line);border-radius:var(--radius);padding:8px}
+.mapbox svg{display:block;width:100%;height:auto}
+.kv{display:grid;grid-template-columns:110px 1fr;gap:4px 10px;font-size:13px}
+.kv b{color:var(--muted);font-weight:600}
+ul.tips{margin:0;padding-left:18px;font-size:13px}
+ul.tips li{margin:3px 0}
+footer{border-top:1px solid var(--line);margin-top:30px;padding-top:14px;font-size:12px;color:var(--muted);line-height:1.8}
+@media (max-width:640px){.grid{grid-template-columns:1fr}header.hero h1{font-size:21px}}
+@media print{body{background:#fff}header.hero{background:#b3402e !important;-webkit-print-color-adjust:exact}nav.toc{display:none}}
+</style>
+</head>
+<body>
+<header class="hero">
+  <div class="wrap">
+    <h1 id="t-title">{{TITLE}}</h1>
+    <div class="sub" id="t-sub">{{SUBTITLE}}</div>
+    <div class="badges" id="t-badges"></div>
+    <div class="langbar" aria-label="语言切换">
+      <button data-lang="zh" class="on">中文</button>
+      <button data-lang="en">English</button>
+      <button data-lang="ru">Русский</button>
+      <button data-lang="ja">日本語</button>
+    </div>
+  </div>
+</header>
+
+<div class="wrap">
+  <nav class="toc" id="toc" aria-label="目录"></nav>
+
+  <section id="sec-overview">
+    <h2><span class="i18n" data-k="overview">线路概览</span><small>Overview · Обзор · 概要</small></h2>
+    <div class="panel" id="overview"></div>
+  </section>
+
+  <section id="sec-map">
+    <h2><span class="i18n" data-k="map">线路总览示意图</span><small>Schematic Map · Схема маршрута · 路線図</small></h2>
+    <div class="mapbox" id="map"></div>
+    <div class="note" id="map-note">示意图仅表示停靠顺序与相对方位，不按真实比例；实时路线与导航请点下方三平台链接。</div>
+  </section>
+
+  <section id="sec-transport">
+    <h2><span class="i18n" data-k="transport">交通表（分方式＋中转接驳）</span><small>Transport · Транспорт · 交通</small></h2>
+    <div class="scroll"><table class="tb" id="tb-transport"><thead></thead><tbody></tbody></table></div>
+    <div id="transit" class="panel" style="margin-top:10px"></div>
+  </section>
+
+  <section id="sec-attractions">
+    <h2><span class="i18n" data-k="attractions">景点卡片</span><small>Attractions · Достопримечательности · 観光スポット</small></h2>
+    <div class="grid" id="attractions"></div>
+  </section>
+
+  <section id="sec-foods">
+    <h2><span class="i18n" data-k="foods">美食卡片</span><small>Food · Кухня · グルメ</small></h2>
+    <div class="grid" id="foods"></div>
+  </section>
+
+  <section id="sec-shopping">
+    <h2><span class="i18n" data-k="shopping">购物伴手礼卡片</span><small>Souvenirs · Сувениры · おみやげ</small></h2>
+    <div class="grid" id="shopping"></div>
+  </section>
+
+  <section id="sec-photospots">
+    <h2><span class="i18n" data-k="photospots">摄影点位卡片</span><small>Photo Spots · Фотоместа · 撮影スポット</small></h2>
+    <div class="grid" id="photospots"></div>
+  </section>
+
+  <section id="sec-itineraries">
+    <h2><span class="i18n" data-k="itineraries">人群 / 兴趣专线建议</span><small>Special Routes · Особые маршруты · 専用コース</small></h2>
+    <div class="panel" id="itineraries"></div>
+  </section>
+
+  <section id="sec-tips">
+    <h2><span class="i18n" data-k="tips">实用提示</span><small>Practical Tips · Полезные советы · 旅のヒント</small></h2>
+    <div class="panel" id="tips"></div>
+  </section>
+
+  <section id="sec-links">
+    <h2><span class="i18n" data-k="links">地图跳转链接区</span><small>Map Links · Ссылки на карты · 地図リンク</small></h2>
+    <div class="scroll"><table class="tb" id="tb-links"><thead></thead><tbody></tbody></table></div>
+    <div class="note" id="links-note"></div>
+  </section>
+
+  <footer id="foot"></footer>
+</div>
+
+<!-- 攻略数据（占位示例：可整段替换为实际行程 JSON）。示例坐标为商圈/城市中心示意，真实输出须以 attractions/foods 库内点位坐标为准 -->
+<script id="guide-data" type="application/json">
+{
+  "meta": {
+    "title": "首访经典 4 日线（示例攻略页·节选）",
+    "subtitle": "中环 → 山顶 → 湾仔 → 尖沙咀 → 旺角 → 西九 → 昂坪 → 大澳｜参考 4 天（L 签停留≤7 天）｜数据核对 2026-12-24",
+    "as_of": "2026-12-24",
+    "_note": "示例坐标为参考点位示意，仅作演示；真实输出须以 references/attractions.md、foods.md 库内点位坐标为准；美食/购物/摄影点位库内无坐标字段，只走关键词搜索。",
+    "badges": [
+      "三平台导航：高德/百度/腾讯",
+      "中 · EN · RU · 日本語",
+      "价格与时刻为参考",
+      "赴港前先核对通行证与签注（天水仅 L 签）"
+    ]
+  },
+  "overview": [
+    "首访四日：D1 中环大馆—石板街—半山扶梯—山顶缆车看维港夜景；D2 金紫荆广场—蓝屋—天星小轮渡海—星光大道—庙街；D3 旺角女人街—金鱼街—花墟—油麻地果栏—西九海滨；D4 昂坪360—天坛大佛—心经简林—大澳渔村。",
+    "区域参考停留：中环/上环 1.5–2.5 天、湾仔 1–1.5 天、尖沙咀与旺角 1.5–2 天、大屿山 1–2 天（不强制天数，按实际天数压缩或拆分，见 references/routes.md）。",
+    "赴港资格提醒：截至 2026-12-24，个人旅游签注（G）仅限 59 个开放城市，甘肃仅兰州；天水户籍只能办团队旅游签注（L），每次在港逗留不超过 7 天，L 签可直接过关无需随团。通行证 60 元＋一次签注 15 元，全国通办、约 7 个工作日。"
+  ],
+  "stops": [
+    {
+      "name": "中环",
+      "lon": 114.1582,
+      "lat": 22.2857
+    },
+    {
+      "name": "太平山",
+      "lon": 114.1462,
+      "lat": 22.2721
+    },
+    {
+      "name": "湾仔",
+      "lon": 114.1757,
+      "lat": 22.2856
+    },
+    {
+      "name": "尖沙咀",
+      "lon": 114.1721,
+      "lat": 22.2947
+    },
+    {
+      "name": "旺角",
+      "lon": 114.1732,
+      "lat": 22.3186
+    },
+    {
+      "name": "西九文化区",
+      "lon": 114.1585,
+      "lat": 22.3036
+    },
+    {
+      "name": "昂坪",
+      "lon": 114.0572,
+      "lat": 22.2551
+    },
+    {
+      "name": "大澳",
+      "lon": 113.8682,
+      "lat": 22.2536
+    }
+  ],
+  "transport": [
+    {
+      "mode": "港铁 MTR",
+      "detail": "荃湾线/港岛线/东涌线/屯马线等；2026-06-30 起整体加价 3.09%",
+      "time": "跨区约 10–40 分钟",
+      "cost": "单程约 4–60 港元（东涌—香港 24.3 港元，参考）",
+      "transfer": "否（部分需转车）"
+    },
+    {
+      "mode": "天星小轮",
+      "detail": "尖沙咀—中环 / 尖沙咀—湾仔",
+      "time": "航程约 8–10 分钟，6–12 分钟一班",
+      "cost": "上层平日 5.0／假日 6.5 港元；2027-01-25 起 6.0／8.3 港元",
+      "transfer": "否"
+    },
+    {
+      "mode": "山顶缆车",
+      "detail": "中环花园道—山顶",
+      "time": "约 4–6 分钟",
+      "cost": "单程 82／来回 116 港元；缆车＋摩天台 428 套票来回 146 港元",
+      "transfer": "否（排队 30–60 分钟）"
+    },
+    {
+      "mode": "机场快线",
+      "detail": "机场—香港站／九龙站／青衣站",
+      "time": "约 24／21／12 分钟",
+      "cost": "八达通 120／105／73；车票 130／115／80 港元",
+      "transfer": "否"
+    }
+  ],
+  "transit": [
+    {
+      "dest": "天坛大佛与昂坪",
+      "nearest": "港铁东涌站／昂坪360东涌站",
+      "transfer": "昂坪360缆车约 25 分钟；或巴士至昂坪",
+      "cost": "缆车来回 295 港元起",
+      "only_car": "否"
+    },
+    {
+      "dest": "大澳渔村",
+      "nearest": "港铁东涌站／昂坪市集",
+      "transfer": "东涌乘 11 号巴士约 45 分钟；昂坪乘 21 号巴士约 15 分钟",
+      "cost": "约 10–25 港元",
+      "only_car": "否"
+    },
+    {
+      "dest": "香港海洋公园",
+      "nearest": "港铁黄竹坑站／海洋公园站",
+      "transfer": "步行至园门约 10 分钟",
+      "cost": "门票 538 港元（小童 269）",
+      "only_car": "否"
+    },
+    {
+      "dest": "万宜水库东坝",
+      "nearest": "西贡市",
+      "transfer": "的士约 40 分钟或小巴（假日人多）",
+      "cost": "的士约 120–200 港元",
+      "only_car": "否（建议包车/的士）"
+    }
+  ],
+  "attractions": [
+    {
+      "id": "tai-kwun",
+      "name": "大馆（前中区警署建筑群）",
+      "en": "Tai Kwun",
+      "ru": "Тай Куон",
+      "ja": "タイクワン",
+      "pref": "香港岛",
+      "county": "中西区",
+      "lon": 114.1564,
+      "lat": 22.2826,
+      "tags": [
+        "历史建筑",
+        "免费",
+        "艺术展览"
+      ],
+      "ticket": "免费（部分展览/演出另收费）",
+      "hours": "园区约 11:00–23:00；展览 11:00–19:00",
+      "duration": "1.5–2.5 小时",
+      "limit": "热门展览与演出需线上预约",
+      "best": "全年",
+      "highlights": "检阅广场、旧域多利监狱 B 仓、当代艺术展、夜间餐饮",
+      "effort": "低（石板坡道）",
+      "fit": "文化/摄影/亲子/情侣",
+      "photo": "../assets/tai-kwun.webp"
+    },
+    {
+      "id": "peak-tram",
+      "name": "太平山山顶缆车",
+      "en": "Peak Tram",
+      "ru": "Пик-трамвай",
+      "ja": "ピークトラム",
+      "pref": "香港岛",
+      "county": "中西区",
+      "lon": 114.1602,
+      "lat": 22.2789,
+      "tags": [
+        "缆车",
+        "夜景",
+        "地标"
+      ],
+      "ticket": "单程 82／来回 116 港元；缆车＋摩天台 428 套票来回 146 港元",
+      "hours": "约 07:00–22:00",
+      "duration": "2–3 小时",
+      "limit": "周末与 18:00 后排队 30–90 分钟",
+      "best": "10–3 月能见度高",
+      "highlights": "百年缆车斜坡登顶、凌霄阁摩天台、卢吉道看维港",
+      "effort": "低–中（卢吉道约 3.5 公里）",
+      "fit": "亲子/老年/情侣/摄影",
+      "photo": "../assets/peak-tram.webp"
+    },
+    {
+      "id": "big-buddha",
+      "name": "天坛大佛",
+      "en": "Tian Tan Buddha",
+      "ru": "Будда Тяньтань",
+      "ja": "天壇大仏",
+      "pref": "离岛",
+      "county": "离岛区（大屿山）",
+      "lon": 114.0572,
+      "lat": 22.2551,
+      "tags": [
+        "宗教建筑",
+        "山海",
+        "免费"
+      ],
+      "ticket": "平台免费；斋堂素斋按现场",
+      "hours": "约 10:00–17:30",
+      "duration": "1–1.5 小时",
+      "limit": "佛教节日人多",
+      "best": "秋冬能见度好",
+      "highlights": "268 级台阶、六尊天母像、宝莲禅寺斋堂",
+      "effort": "中（台阶）",
+      "fit": "文化/摄影/长者量力",
+      "photo": "../assets/big-buddha.webp"
+    },
+    {
+      "id": "hk-palace-museum",
+      "name": "香港故宫文化博物馆",
+      "en": "Hong Kong Palace Museum",
+      "ru": "Дворцовый музей Гонконга",
+      "ja": "香港故宮文化博物館",
+      "pref": "九龙",
+      "county": "油尖旺区",
+      "lon": 114.1585,
+      "lat": 22.3036,
+      "tags": [
+        "博物馆",
+        "西九",
+        "雨天首选"
+      ],
+      "ticket": "标准 70（特惠 35）；特别展 150（75）；全馆 180（90）港元",
+      "hours": "约 10:00–18:00（周五六日至 20:00；周二休馆；2026-12-24–27 延至 22:00）",
+      "duration": "2.5–3.5 小时",
+      "limit": "建议预约时段票；展厅 9 暂停至 2027-01-17",
+      "best": "全年",
+      "highlights": "故宫书画与器物、西九海滨",
+      "effort": "低（全无障碍）",
+      "fit": "文化/亲子/老年/研学",
+      "photo": "../assets/hk-palace-museum.webp"
+    }
+  ],
+  "foods": [
+    {
+      "id": "milk-tea",
+      "name": "港式奶茶（丝袜奶茶）",
+      "en": "Hong Kong Milk Tea",
+      "ru": "Гонконгский молочный чай",
+      "ja": "香港式ミルクティー",
+      "pref": "香港岛 · 中西区",
+      "taste": "锡兰红茶撞淡奶，茶味重顺滑回甘",
+      "price": "20–38 港元（约 17–33 元）",
+      "how": "热饮更显茶香；配菠萝油",
+      "where": "中环、上环冰室；旺角、深水埗茶餐厅",
+      "dietary": "含奶；可点茶走/飞沙走奶",
+      "photo": "../assets/milk-tea.webp"
+    },
+    {
+      "id": "pineapple-bun",
+      "name": "菠萝包（菠萝油）",
+      "en": "Pineapple Bun",
+      "ru": "Ананасовая булочка",
+      "ja": "ポーローパオ",
+      "pref": "香港岛 · 湾仔区",
+      "taste": "糖皮裂纹，包身松软；夹黄油成菠萝油",
+      "price": "10–28 港元（约 9–24 元）",
+      "how": "出炉即吃，夹黄油趁未化咬",
+      "where": "湾仔、旺角、深水埗面包铺与茶餐厅",
+      "dietary": "含麸质、蛋、奶",
+      "photo": "../assets/pineapple-bun.webp"
+    },
+    {
+      "id": "roast-goose",
+      "name": "港式烧鹅",
+      "en": "Roast Goose",
+      "ru": "Жареный гусь",
+      "ja": "ローストグース",
+      "pref": "新界 · 元朗区",
+      "taste": "皮脆肉嫩带油香，配酸梅酱",
+      "price": "烧鹅饭 60–110 港元（约 51–94 元）",
+      "how": "点左腿或上庄；配酸梅酱",
+      "where": "深井烧鹅街、元朗、上环烧腊店",
+      "dietary": "油脂高；先问价",
+      "photo": "../assets/roast-goose.webp"
+    }
+  ],
+  "shopping": [
+    {
+      "id": "wife-cake",
+      "name": "老婆饼",
+      "en": "Sweetheart Cake",
+      "ru": "Сладкий «пирог жены»",
+      "ja": "老婆餅",
+      "pref": "新界",
+      "county": "元朗区",
+      "cat": "糕点",
+      "feat": "冬瓜蓉加芝麻五香馅，皮酥层薄",
+      "price": "约 9–18 港元/个（约 8–15 元）",
+      "where": "元朗、深水埗、旺角老式饼铺",
+      "carry": "常温 3–7 天，易碎",
+      "tips": "现烤现卖不耐放，长途返程选硬盒装",
+      "photo": ""
+    }
+  ],
+  "photospots": [
+    {
+      "id": "ps-peak-lugard",
+      "name": "太平山卢吉道看维港",
+      "en": "Lugard Road, Victoria Peak",
+      "ru": "Тропа Лугард на Пике",
+      "ja": "山頂ルガード・ロード",
+      "pref": "香港岛",
+      "county": "中西区",
+      "subjects": "城市天际线/夜景/蓝调",
+      "position": "卢吉道环山步道向东取景，前景树影，背景中环与维港",
+      "time": "日落前 40 分钟至入夜蓝调",
+      "light": "雨后初晴空气通透最佳",
+      "lens": "24–70mm＋三脚架",
+      "notes": "步道约 3.5 公里，夜间结伴勿站崖边；禁飞无人机按公告",
+      "photo": "../assets/peak-tram.webp"
+    }
+  ],
+  "itineraries": [
+    {
+      "name": "亲子专线·亲子奇妙 4 日线",
+      "audience": "学龄儿童与家长（4–12 岁）",
+      "days": "4 天（参考）",
+      "pace": "每天 1 主点位＋1 轻活动，单日步行约 4–6 公里",
+      "risk": "缆车大风停驶；乐园假日需预约；6–9 月台风季",
+      "stops": [
+        "香港迪士尼乐园",
+        "昂坪360",
+        "天坛大佛",
+        "香港海洋公园",
+        "太平山山顶缆车"
+      ]
+    },
+    {
+      "name": "长者专线·长者悠闲 3 日线",
+      "audience": "60 岁以上、行动较缓或带长辈同行",
+      "days": "3 天（参考）",
+      "pace": "每天 2–3 处，多乘缆车/渡轮/电梯，单日步行 2–4 公里",
+      "risk": "缆车排队久；海滨风大；夏季高温进室内",
+      "stops": [
+        "香港公园",
+        "太平山山顶缆车",
+        "天星小轮",
+        "金紫荆广场",
+        "香港故宫文化博物馆"
+      ]
+    }
+  ],
+  "tips": [
+    "证件与资格：内地居民须持《往来港澳通行证》及有效签注。个人旅游签注（G）仅限 59 个开放城市，甘肃仅兰州；天水户籍只能办团队旅游签注（L），每次在港逗留不超过 7 天，L 签可直接过关无需随团。通行证 60 元＋一次签注 15 元，全国通办、约 7 个工作日（详见 transport.md 第一节）。",
+    "气候：10 月至次年 3 月最佳（干爽能见度高）；5–9 月高温多雨与台风季，8 号风球下渡轮、缆车与巴士多停驶，行程留弹性。",
+    "预算（人均/天，参考）：经济档约 500–800 港元、舒适档 1000–2000 港元、豪华档 3000 港元以上；迪士尼 669–939 港元、海洋公园 538 港元、昂坪360 295–545 港元、缆车 116 港元为参考价。",
+    "交通：办八达通（租用版押金 50＋储值约 150 港元，旅客版 39 起，交通联合版 42），港铁＋电车＋天星小轮＋山顶缆车；的士起步 29 港元、多数只收现金；机场快线提前查班次。",
+    "购物与入境：蛋卷、曲奇、蝴蝶酥、老婆饼、凉果、茶叶为宜；腊肠、腊肉、牛肉干等肉类制品、鲜果、燕窝（即食罐头除外）不得带入中国内地；液体托运。",
+    "图片仅供参考，实景以现场为准；版权见 assets/manifest.json。本技能不代购票、不代预订、不代办证件。"
+  ],
+  "links": [
+    {
+      "name": "中环街市",
+      "lon": 114.1582,
+      "lat": 22.2857
+    },
+    {
+      "name": "太平山山顶缆车",
+      "lon": 114.1602,
+      "lat": 22.2789
+    },
+    {
+      "name": "尖沙咀钟楼",
+      "lon": 114.1721,
+      "lat": 22.2947
+    },
+    {
+      "name": "天坛大佛",
+      "lon": 114.0572,
+      "lat": 22.2551
+    },
+    {
+      "name": "大澳",
+      "lon": 113.8682,
+      "lat": 22.2536
+    },
+    {
+      "name": "香港故宫文化博物馆",
+      "lon": 114.1585,
+      "lat": 22.3036
+    }
+  ]
+}
+</script>
+
+<script src="../scripts/map-links.js"></script>
+<script>
+(function(){
+  "use strict";
+  var DATA;
+  try { DATA = JSON.parse(document.getElementById("guide-data").textContent); }
+  catch (err) {
+    document.body.innerHTML = '<div style="padding:24px">攻略数据解析失败，请检查 guide-data JSON 格式。</div>';
+    return;
+  }
+  var ML = window.HongKongMapLinks || null;
+
+  // 多语言界面标签；字段正文默认中文原文（可按数据补 en/ru/ja）
+  var I18N = {
+    zh: {overview:"线路概览", map:"线路总览示意图", transport:"交通表（分方式＋中转接驳）", attractions:"景点卡片", foods:"美食卡片", shopping:"购物伴手礼卡片", photospots:"摄影点位卡片", itineraries:"人群 / 兴趣专线建议", tips:"实用提示", links:"地图跳转链接区",
+         toc:["概览","示意图","交通","景点","美食","购物","摄影","专线","实用提示","链接"],
+         th_t:["方式","车次 / 路线","参考耗时","参考花费","是否中转"], th_l:["点位","高德（默认）","百度（BD-09）","腾讯"],
+         fresh:"参考价/参考时刻，以景区官方公示、港铁/渡轮/缆车营运商官网与导航 App 当日为准 · 数据核对 ", placeholder:"实景图占位（暂无合适授权图片，以实物为准）"},
+    en: {overview:"Route Overview", map:"Schematic Route Map", transport:"Transport (by mode + transfers)", attractions:"Attractions", foods:"Food", shopping:"Souvenirs", photospots:"Photo Spots", itineraries:"Family / Senior / Special Routes", tips:"Practical Tips", links:"Map Links",
+         toc:["Overview","Map","Transport","Attractions","Food","Souvenirs","Photo","Routes","Tips","Links"],
+         th_t:["Mode","Service / Route","Time (ref.)","Cost (ref.)","Transfer?"], th_l:["Place","Amap (default)","Baidu (BD-09)","Tencent"],
+         fresh:"Reference prices/times only; check official notices, MTR/ferry/cable-car operator websites and map apps on the day · Data checked ", placeholder:"Photo placeholder (no properly licensed image)"},
+    ru: {overview:"Обзор маршрута", map:"Схема маршрута", transport:"Транспорт (по видам + пересадки)", attractions:"Достопримечательности", foods:"Кухня", shopping:"Сувениры", photospots:"Фотоместа", itineraries:"Семейные / для пожилых / особые маршруты", tips:"Полезные советы", links:"Ссылки на карты",
+         toc:["Обзор","Схема","Транспорт","Объекты","Кухня","Сувениры","Фото","Маршруты","Советы","Ссылки"],
+         th_t:["Вид","Рейс / маршрут","Время (справ.)","Стоимость (справ.)","Пересадка?"], th_l:["Пункт","Amap (по умолч.)","Baidu (BD-09)","Tencent"],
+         fresh:"Цены и время — справочные; проверяйте официальные объявления, сайты MTR, операторов паромов и фуникулёров и карты в день поездки · Данные на ", placeholder:"Фото-заглушка (нет подходящего лицензированного изображения)"},
+    ja: {overview:"ルート概要", map:"ルート概念図", transport:"交通（手段別＋乗継）", attractions:"観光スポット", foods:"グルメ", shopping:"おみやげ", photospots:"撮影スポット", itineraries:"親子／シニア／テーマ別コース", tips:"旅のヒント", links:"地図リンク",
+         toc:["概要","概念図","交通","観光","グルメ","おみやげ","撮影","コース","ヒント","リンク"],
+         th_t:["手段","便・ルート","所要時間（参考）","料金（参考）","乗継"], th_l:["地点","Amap（既定）","Baidu（BD-09）","Tencent"],
+         fresh:"料金・時刻は参考値。当日の公式発表・MTR・フェリー／ケーブルカーの公式サイト・地図アプリでご確認ください · データ確認 ", placeholder:"写真プレースホルダー（適切な許諾画像なし）"}
+  };
+  var lang = "zh";
+
+  function el(id){ return document.getElementById(id); }
+  function e(s){ return String(s==null?"":s).replace(/[&<>"']/g,function(c){return {"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c];}); }
+  function validPoint(p){
+    if(!p || p.lon==null || p.lat==null) return false;
+    var lon=+p.lon, lat=+p.lat;
+    if(!isFinite(lon)||!isFinite(lat)||(lon===0&&lat===0)) return false;
+    return lon>=113.8&&lon<=114.5&&lat>=22.13&&lat<=22.58; // 香港特别行政区范围（含大屿山、长洲、南丫岛、东平洲）
+  }
+  function enc(s){ return encodeURIComponent(String(s==null?"":s)); }
+  function linksFor(p){
+    if(!validPoint(p)) return null;
+    if(ML && ML.pointLink){
+      try { return {amap:ML.pointLink(p,"amap"), baidu:ML.pointLink(p,"baidu"), qq:ML.pointLink(p,"qq")}; }
+      catch(err){ /* 链接生成失败，降级为下方关键词搜索链接 */ }
+    }
+    var reg="香港";
+    var kw=enc(((p.name||"")+" "+reg).trim());
+    return {amap:"https://uri.amap.com/search?keyword="+kw+"&callnative=1", baidu:"https://api.map.baidu.com/geocoder?address="+kw+"&output=html", qq:"https://apis.map.qq.com/uri/v1/search?keyword="+kw+"&region="+enc(reg)+"&referer=hongkong-travel"};
+  }
+  function mapBtns(p, label){
+    if(!validPoint(p)) return '<span class="note">坐标待核实（不生成链接）</span>';
+    var l=linksFor(p);
+    if(!l) return '<span class="note">坐标待核实（不生成链接）</span>';
+    return (label?'<span class="lbl">'+e(label)+'</span>':'')+
+      '<a class="btn amap" target="_blank" rel="noopener noreferrer" href="'+e(l.amap)+'">高德</a>'+
+      '<a class="btn" target="_blank" rel="noopener noreferrer" href="'+e(l.baidu)+'">百度</a>'+
+      '<a class="btn" target="_blank" rel="noopener noreferrer" href="'+e(l.qq)+'">腾讯</a>';
+  }
+  // 关键词搜索按钮：美食 / 购物 / 摄影点位无坐标字段，一律按「名称＋香港」搜索，不生成定位 marker
+  function kwLinks(name){
+    var kw=enc(((String(name||"")+" 香港").trim()));
+    var reg=enc("香港");
+    return {amap:"https://uri.amap.com/search?keyword="+kw+"&callnative=1", baidu:"https://api.map.baidu.com/geocoder?address="+kw+"&output=html", qq:"https://apis.map.qq.com/uri/v1/search?keyword="+kw+"&region="+reg+"&referer=hongkong-travel"};
+  }
+  function kwBtns(name, label){
+    var l=kwLinks(name);
+    return (label?'<span class="lbl">'+e(label)+'</span>':'')+
+      '<a class="btn amap" target="_blank" rel="noopener noreferrer" href="'+e(l.amap)+'">高德</a>'+
+      '<a class="btn" target="_blank" rel="noopener noreferrer" href="'+e(l.baidu)+'">百度</a>'+
+      '<a class="btn" target="_blank" rel="noopener noreferrer" href="'+e(l.qq)+'">腾讯</a>';
+  }
+  function safeSrc(s){
+    s=String(s||"");
+    if(/^https?:\/\//.test(s)) return s;
+    return /^(?!\/\/)[\w\-./]+$/.test(s) ? s : "";
+  }
+  function photoTag(src, alt, fallback){
+    var ok=safeSrc(src);
+    if(ok) return '<img class="ph" loading="lazy" src="'+e(ok)+'" alt="'+e(alt)+'" data-fallback="'+e(fallback)+'">';
+    return '<div class="ph placeholder" role="img" aria-label="'+e(fallback)+'">'+e(fallback)+'</div>';
+  }
+  function bindPhotoFallback(){
+    document.querySelectorAll('img.ph').forEach(function(img){
+      if(img.dataset && img.dataset.bound) return; if(img.dataset) img.dataset.bound='1';
+      var fb=function(){
+        if(!img.parentNode) return;
+        var d=document.createElement('div'); d.className='ph placeholder'; d.setAttribute('role','img');
+        d.textContent=img.getAttribute('data-fallback')||'';
+        img.parentNode.replaceChild(d,img);
+      };
+      img.addEventListener('error',fb);
+      if(img.complete && img.naturalWidth===0) fb();
+    });
+  }
+  // dl 的每一项为 [纯文本标签, 纯文本值]，在此统一转义，调用方不得预转义或传入 HTML
+  function rows(dl){ return dl.map(function(x){ return '<dt>'+e(x[0])+'</dt><dd>'+e(x[1])+'</dd>'; }).join(""); }
+
+  function renderHead(){
+    document.title = (DATA.meta.title || "游遍中国·香港篇") + " · 游遍中国·香港篇";
+    el("t-title").textContent = DATA.meta.title || "游遍中国·香港篇";
+    el("t-sub").textContent = DATA.meta.subtitle || "";
+    el("t-badges").innerHTML = (DATA.meta.badges||[]).map(function(b){return '<span class="badge">'+e(b)+'</span>';}).join("");
+    document.querySelectorAll(".langbar button").forEach(function(b){ b.classList.toggle("on", b.dataset.lang===lang); });
+    var T=I18N[lang]||I18N.zh;
+    document.querySelectorAll(".i18n").forEach(function(s){ s.textContent=T[s.dataset.k]||s.textContent; });
+    var ids=["overview","map","transport","attractions","foods","shopping","photospots","itineraries","tips","links"];
+    el("toc").innerHTML = ids.map(function(id,i){ return '<a href="#sec-'+id+'">'+e(T.toc[i])+'</a>'; }).join("");
+  }
+  function renderOverview(){
+    el("overview").innerHTML = (DATA.overview||[]).map(function(p){return '<p style="margin:4px 0">'+e(p)+'</p>';}).join("");
+  }
+  function renderMap(){
+    var st=(DATA.stops||[]).filter(validPoint);
+    if(st.length<2){ el("map").innerHTML='<div class="note">示意点位不足，暂不出图。</div>'; return; }
+    var lons=st.map(function(s){return +s.lon;}), lats=st.map(function(s){return +s.lat;});
+    var minLon=Math.min.apply(null,lons)-0.05, maxLon=Math.max.apply(null,lons)+0.05;
+    var minLat=Math.min.apply(null,lats)-0.04, maxLat=Math.max.apply(null,lats)+0.04;
+    var W=960,H=420,P=40;
+    function X(lon){ return P+(lon-minLon)/(maxLon-minLon)*(W-2*P); }
+    function Y(lat){ return H-P-(lat-minLat)/(maxLat-minLat)*(H-2*P); }
+    var path=st.map(function(s){return X(+s.lon).toFixed(1)+","+Y(+s.lat).toFixed(1);}).join(" ");
+    var dots=st.map(function(s,i){
+      var x=X(+s.lon), y=Y(+s.lat);
+      return '<circle cx="'+x.toFixed(1)+'" cy="'+y.toFixed(1)+'" r="7" fill="#b3402e" stroke="#fff" stroke-width="2"/>'+
+        '<text x="'+(x+12).toFixed(1)+'" y="'+(y-10).toFixed(1)+'" font-size="15" font-weight="700" fill="#2b2118">'+(i+1)+'. '+e(s.name)+'</text>';
+    }).join("");
+    var grid="";
+    for(var gx=0;gx<=6;gx++){ var xx=P+(W-2*P)*gx/6; grid+='<line x1="'+xx+'" y1="'+P+'" x2="'+xx+'" y2="'+(H-P)+'" stroke="#efe6d6" stroke-width="1"/>'; }
+    for(var gy=0;gy<=3;gy++){ var yy=P+(H-2*P)*gy/3; grid+='<line x1="'+P+'" y1="'+yy+'" x2="'+(W-P)+'" y2="'+yy+'" stroke="#efe6d6" stroke-width="1"/>'; }
+    el("map").innerHTML='<svg viewBox="0 0 '+W+' '+H+'" role="img" aria-label="线路顺序示意：'+e(st.map(function(s){return s.name;}).join(" → "))+'">'+
+      '<rect x="0" y="0" width="'+W+'" height="'+H+'" fill="#fdf9f1"/>'+grid+
+      '<polyline points="'+path+'" fill="none" stroke="#b3402e" stroke-width="4" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="10 7"/>'+
+      dots+
+      '<text x="'+(W-14)+'" y="'+(H-12)+'" text-anchor="end" font-size="12" fill="#7a6a58">示意图 · 非比例 · Schematic, not to scale</text></svg>';
+  }
+  function renderTransport(){
+    var T=I18N[lang]||I18N.zh;
+    var tb=el("tb-transport");
+    tb.querySelector("thead").innerHTML='<tr>'+T.th_t.map(function(x){return '<th>'+e(x)+'</th>';}).join("")+'</tr>';
+    tb.querySelector("tbody").innerHTML=(DATA.transport||[]).map(function(r){
+      return '<tr><td><b>'+e(r.mode)+'</b></td><td>'+e(r.detail)+'</td><td>'+e(r.time)+'</td><td>'+e(r.cost)+'</td><td>'+e(r.transfer)+'</td></tr>';
+    }).join("");
+    var tr=DATA.transit||[];
+    if(!tr.length){ el("transit").innerHTML='<div class="note">本线路无需要单独说明的中转接驳。</div>'; return; }
+    el("transit").innerHTML='<h3>中转接驳 · Transfers · Пересадки · 乗継</h3><div class="scroll"><table class="tb"><thead><tr><th>目的地</th><th>最近车站/枢纽</th><th>换乘方式与时长</th><th>参考价格</th><th>是否仅自驾</th></tr></thead><tbody>'+
+      tr.map(function(t){ return '<tr><td>'+e(t.dest)+'</td><td>'+e(t.nearest)+'</td><td>'+e(t.transfer)+'</td><td>'+e(t.cost)+'</td><td>'+e(t.only_car)+'</td></tr>'; }).join("")+'</tbody></table></div>';
+  }
+  function renderAttractions(){
+    var T=I18N[lang]||I18N.zh;
+    el("attractions").innerHTML=(DATA.attractions||[]).map(function(a){
+      var dl=[["门票 · Tickets",a.ticket||"—"],["开放 · Hours",a.hours||"—"],["时长 · Duration",a.duration||"—"],["限流/预约 · Quota",a.limit||"—"],["最佳月份 · Best",a.best||"—"],["亮点 · Highlights",a.highlights||"—"],["体力 · Effort",a.effort||"—"],["适合 · Fit",a.fit||"—"]];
+      return '<article class="card">'+photoTag(a.photo,(a.name+" "+(a.en||"")).trim(),T.placeholder)+
+        '<div class="body"><h3 class="nm">'+e(a.name)+'<span class="nm2">'+e(a.en||"")+(a.ru?' · '+e(a.ru):'')+(a.ja?' · '+e(a.ja):'')+'</span></h3>'+
+        '<div class="tags">'+(a.tags||[]).map(function(t){return '<span class="tag">'+e(t)+'</span>';}).join("")+'<span class="tag">'+e(a.pref||"")+(a.county?' · '+e(a.county):'')+'</span></div>'+
+        '<dl class="fields">'+rows(dl)+'</dl>'+
+        '<div class="btnrow">'+mapBtns({name:a.name,lon:a.lon,lat:a.lat},"导航：")+'</div>'+
+        '<div class="fresh">'+e(T.fresh)+(DATA.meta.as_of||"")+'</div></div></article>';
+    }).join("");
+  }
+  function renderFoods(){
+    var T=I18N[lang]||I18N.zh;
+    el("foods").innerHTML=(DATA.foods||[]).map(function(f){
+      var dl=[["口味 · Taste",f.taste||"—"],["人均 · Per person",f.price||"—"],["吃法 · How",f.how||"—"],["去哪吃 · Where",f.where||"—"],["提示 · Note",f.dietary||"—"]];
+      return '<article class="card">'+photoTag(f.photo,(f.name+" "+(f.en||"")).trim(),T.placeholder)+
+        '<div class="body"><h3 class="nm">'+e(f.name)+'<span class="nm2">'+e(f.en||"")+(f.ru?' · '+e(f.ru):'')+(f.ja?' · '+e(f.ja):'')+'</span></h3>'+
+        '<div class="tags"><span class="tag">'+e(f.pref||"")+'</span></div>'+
+        '<dl class="fields">'+rows(dl)+'</dl>'+
+        '<div class="btnrow">'+kwBtns(f.name+" 老字号","老店搜索：")+'</div></div></article>';
+    }).join("");
+  }
+  function renderShopping(){
+    var T=I18N[lang]||I18N.zh;
+    el("shopping").innerHTML=(DATA.shopping||[]).map(function(s){
+      var dl=[["品类 · Category",s.cat||"—"],["特点 · Features",s.feat||"—"],["参考价 · Price",s.price||"—"],["购买地 · Where",s.where||"—"],["携带 · Carry",s.carry||"—"],["避坑 · Tips",s.tips||"—"]];
+      return '<article class="card">'+photoTag(s.photo,(s.name+" 实景").trim(),T.placeholder)+
+        '<div class="body"><h3 class="nm">'+e(s.name)+'<span class="nm2">'+e(s.en||"")+(s.ru?' · '+e(s.ru):'')+(s.ja?' · '+e(s.ja):'')+'</span></h3>'+
+        '<dl class="fields">'+rows(dl)+'</dl>'+
+        '<div class="btnrow">'+kwBtns(s.name,"地图搜索：")+'</div></div></article>';
+    }).join("");
+  }
+  function renderPhotoSpots(){
+    var T=I18N[lang]||I18N.zh;
+    el("photospots").innerHTML=(DATA.photospots||[]).map(function(x){
+      var dl=[["题材 · Subject",x.subjects||"—"],["机位 · Position",x.position||"—"],["时段 · Time",x.time||"—"],["光线 · Light",x.light||"—"],["器材 · Lens",x.lens||"—"],["注意 · Notes",x.notes||"—"]];
+      return '<article class="card">'+photoTag(x.photo,(x.name+" 样图").trim(),T.placeholder)+
+        '<div class="body"><h3 class="nm">'+e(x.name)+'<span class="nm2">'+e(x.en||"")+(x.ru?' · '+e(x.ru):'')+(x.ja?' · '+e(x.ja):'')+'</span></h3>'+
+        '<div class="tags"><span class="tag">'+e(x.pref||"")+(x.county?' · '+e(x.county):'')+'</span></div>'+
+        '<dl class="fields">'+rows(dl)+'</dl>'+
+        '<div class="btnrow">'+kwBtns(x.name,"机位地图：")+'</div></div></article>';
+    }).join("");
+  }
+  function renderItineraries(){
+    el("itineraries").innerHTML=(DATA.itineraries||[]).map(function(it){
+      return '<div style="padding:8px 0;border-bottom:1px dashed var(--line)"><h3>'+e(it.name)+'</h3>'+
+        '<div class="kv"><b>人群</b><span>'+e(it.audience||"—")+'</span><b>参考天数</b><span>'+e(it.days||"—")+'</span><b>节奏</b><span>'+e(it.pace||"—")+'</span><b>风险</b><span>'+e(it.risk||"—")+'</span><b>点位</b><span>'+e((it.stops||[]).join(" → "))+'</span></div></div>';
+    }).join("");
+  }
+  function renderTips(){ el("tips").innerHTML='<ul class="tips">'+(DATA.tips||[]).map(function(t){return '<li>'+e(t)+'</li>';}).join("")+'</ul>'; }
+  function renderLinks(){
+    var T=I18N[lang]||I18N.zh;
+    var tb=el("tb-links");
+    tb.querySelector("thead").innerHTML='<tr>'+T.th_l.map(function(x){return '<th>'+e(x)+'</th>';}).join("")+'</tr>';
+    tb.querySelector("tbody").innerHTML=(DATA.links||[]).map(function(p){
+      var l=validPoint(p)?linksFor(p):null;
+      if(!l) return '<tr><td>'+e(p.name)+'</td><td colspan="3">坐标待核实（不生成链接）</td></tr>';
+      return '<tr><td>'+e(p.name)+'</td><td><a target="_blank" rel="noopener noreferrer" href="'+e(l.amap)+'">高德地图</a></td><td><a target="_blank" rel="noopener noreferrer" href="'+e(l.baidu)+'">百度地图（BD-09）</a></td><td><a target="_blank" rel="noopener noreferrer" href="'+e(l.qq)+'">腾讯地图</a></td></tr>';
+    }).join("");
+    el("links-note").textContent="高德/腾讯使用 GCJ-02 坐标；百度链接已按算法转换为 BD-09（coord_type=bd09ll）。手机端优先唤起 App，失败自动降级网页版；实时路线、里程与过路费以导航 App 为准。";
+  }
+  function renderFoot(){
+    var y=(DATA.meta.as_of||"").slice(0,4);
+    el("foot").innerHTML='<div>本文信息仅供参考，不代购票、不代预订、不代购商品。车次/票价/里程/门票/开放时间/商品价格均为参考值，以港铁及渡轮/缆车营运商官网、景区官方、商家与导航 App 当日公示为准。</div>'+
+      '<div>时效与免责 · Disclaimer：信息核对日期 '+(DATA.meta.as_of||"")+'；图片仅供参考，授权见 assets/manifest.json。</div>'+
+      '<div>© '+y+' youbian-hongkong · 游遍中国·香港篇（香港篇：覆盖香港特别行政区 18 区；其他地区见对应分篇）。</div>';
+  }
+  function renderAll(){ renderHead(); renderOverview(); renderMap(); renderTransport(); renderAttractions(); renderFoods(); renderShopping(); renderPhotoSpots(); renderItineraries(); renderTips(); renderLinks(); renderFoot(); bindPhotoFallback(); }
+  document.querySelectorAll(".langbar button").forEach(function(b){
+    b.addEventListener("click",function(){ lang=b.dataset.lang; renderAll(); });
+  });
+  renderAll();
+})();
+</script>
+</body>
+</html>
